@@ -35,5 +35,5 @@ What you *can* improve from DISPLAY: averaging, automatic level, colours, how mu
 
 - Whether the 4 kHz transmit filter really passes 4 kHz on radios from every region
 - Spurious output outside the amateur bands with the band check removed
-- Behaviour on other firmware versions, and on more than the one radio we tested with
+- Behaviour on other firmware versions, and on more than the few testers' radios it has run on
 - How far the waterfall history can grow before it meets memory that is in use

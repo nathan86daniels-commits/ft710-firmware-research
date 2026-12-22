@@ -40,7 +40,7 @@ the changes and gives you a ZIP for the SD card. The same page is in [`web/`](we
 
 - **Read from code**: we followed it in the disassembly of Yaesu's firmware.
 - **Simulator**: we saw it happen in a simulator running the real firmware. Good evidence for logic, none for RF, touch feel or timing.
-- **Radio**: it has run on a real FT-710. That means one radio, not a range of them.
+- **Radio**: it has run on real FT-710s. That means a few radios belonging to a few testers, not a wide range of them.
 
 Anything not marked is read from code. Corrections are welcome: please open an issue with the firmware version and how you checked.
 
@@ -82,8 +82,8 @@ anything. The RX code for MAIN is stored already assembled (`src/display/main/*.
 | `tools/` | SFL packer, RX assembler wrapper, CW decoder tuning, and a check for things that must not be published |
 | `docs/` | The research |
 
-Source comments are working notes. "Lean" and "standalone" are names of our own builds, "the owner" is the person whose radio was used for
-testing, and labels such as `b41` or `19 Dec` mark when something changed.
+Source comments are working notes. "Lean" and "standalone" are names of our own builds, "the owner" is the person whose radio was used during
+development, and labels such as `b41` or `19 Dec` mark when something changed.
 
 ## Credits and where this came from
 
