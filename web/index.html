@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file: data:; font-src 'self' file:; connect-src 'none'; form-action 'none'">
+<title>FT-710 custom firmware</title>
+<meta name="description" content="Unofficial display firmware for the Yaesu FT-710: new meters and scope, SWR scan, CW decoder and programmable bottom-row keys. Build the files in your browser from Yaesu's own firmware.">
+<meta name="theme-color" content="#040406">
+<style>
+  @font-face { font-family: Michroma; src: url(michroma.woff) format("woff"); font-display: swap; }
+  @font-face { font-family: Barlow; font-weight: 500; src: url(barlow-medium.woff) format("woff"); font-display: swap; }
+  @font-face { font-family: Barlow; font-weight: 600; src: url(barlow-semibold.woff) format("woff"); font-display: swap; }
+  :root { --black:#040406; --key:#05070c; --edge:#33373e; --ink:#fff; --soft:#b9bec6; --red:#ff4000; --blue:#3090ff; --wide:Michroma, sans-serif; }
+  * { box-sizing: border-box; }
+  html { background: var(--black); scroll-behavior: smooth; }
+  body { margin: 0; background: var(--black); color: var(--ink); font: 500 18px/1.5 Barlow, sans-serif; }
+  main { max-width: 840px; margin: 0 auto; padding: 36px 20px 90px; }
+  h1, h2, h3 { font-family: var(--wide); font-weight: 400; line-height: 1.25; margin: 0; text-wrap: balance; }
+  h1 { font-size: clamp(25px, 5.4vw, 42px); } h2 { font-size: clamp(19px, 3.2vw, 25px); color: var(--red); margin-bottom: 14px; }
+  h3 { font-size: 15px; margin: 26px 0 8px; }
+  p { margin: 0 0 14px; max-width: 68ch; } ul, ol { margin: 0 0 14px; padding-left: 24px; max-width: 68ch; } li { margin: 0 0 9px; padding-left: 4px; }
+  li::marker { color: var(--red); font-weight: 600; } b { font-weight: 600; }
+  a { color: var(--blue); text-underline-offset: 3px; } :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+  section { margin-top: 68px; scroll-margin-top: 20px; }
+  .lead { font-size: 21px; margin: 14px 0 18px; color: var(--soft); }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 26px; }
+  figure { margin: 22px 0; } figure img { display: block; width: 100%; height: auto; border: 1px solid var(--edge); } figcaption { color: var(--soft); font-size: 16px; margin-top: 9px; max-width: 72ch; }
+  .first { border: 2px solid var(--red); padding: 22px 24px 12px; margin-top: 44px; }
+  .soft { color: var(--soft); } .note { color: var(--soft); font-size: 16px; }
+  .fail { border: 2px solid var(--red); padding: 18px 22px 6px; }
+  /* the keys are drawn as the radio draws them: dark box, white name, red value */
+  .row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 16px 0 12px; }
+  .key { font-family: var(--wide); font-size: clamp(7px, 1.65vw, 12.5px); line-height: 1.4; color: var(--ink); background: var(--key); border: 1px solid var(--edge); min-height: 66px; padding: 6px 2px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; }
+  .key i { font-style: normal; color: var(--red); } button.key { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  button.key:hover { background: #0c1019; } .setup .key:not(:first-child) { border: 3px solid var(--red); } .key.knob { color: var(--blue); }
+  #say { min-height: 3em; color: var(--ink); } #say b { color: var(--blue); }
+  .act { font: 400 15px/1.3 var(--wide); color: var(--ink); background: var(--key); border: 2px solid var(--red); padding: 15px 24px; cursor: pointer; }
+  .act:hover:not(:disabled) { background: var(--red); color: #000; } .act:disabled { border-color: var(--edge); color: #858b94; cursor: not-allowed; }
+  .act.small { font-size: 12px; padding: 10px 14px; border-width: 1px; border-color: var(--edge); }
+  #drop { border: 2px dashed var(--blue); padding: 34px 18px; text-align: center; cursor: pointer; } #drop.over, #drop:hover { background: #07111f; }
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; } td { padding: 9px 8px 9px 0; border-top: 1px solid var(--edge); vertical-align: top; overflow-wrap: anywhere; }
+  .md5 { color: var(--soft); font-size: 15px; overflow-wrap: anywhere; } .ok { color: var(--blue); font-weight: 600; }
+  label { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; cursor: pointer; } input[type=checkbox] { width: 22px; height: 22px; margin: 3px 0 0; accent-color: var(--red); flex: none; }
+  .w { margin: 8px 0 0 34px; color: var(--soft); font-size: 16px; max-width: 66ch; }
+  #log { white-space: pre-wrap; margin-top: 14px; color: var(--soft); overflow-wrap: anywhere; }
+  a.dl { display: inline-block; margin: 6px 0 14px; font: 400 15px/1.4 var(--wide); color: #000; background: var(--blue); padding: 14px 20px; text-decoration: none; overflow-wrap: anywhere; }
+  dl { margin: 0; max-width: 70ch; } dt { font-weight: 600; margin-top: 14px; } dd { margin: 2px 0 0; color: var(--soft); }
+  @media (max-width: 600px) { .row { grid-template-columns: repeat(3, 1fr); } .key { font-size: 11px; } .first { padding: 18px 16px 8px; } section { margin-top: 54px; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>FT-710 custom firmware</h1>
+  <p class="lead">A new display for the Yaesu FT-710, with an SWR scan, a CW decoder and bottom-row keys you can program yourself.</p>
+  <nav aria-label="On this page"><a href="#changed">What's changed</a><a href="#meters">Meters</a><a href="#level">Auto level</a><a href="#swr">SWR scan</a><a href="#cw">CW decoder</a><a href="#keys">Program the keys</a><a href="#build-it">Build your files</a><a href="#flash">Put it on the radio</a></nav>
+  <figure style="margin-top:0"><img src="main-display.png" width="800" height="480" alt="The new main display: five bar meters, large frequency digits, the ATT, IPO, DNF and AGC keys, a filter window, and a blue spectrum and waterfall with a glass strip marking the receive filter.">
+    <figcaption>The main display on 20 metres, saved from a real FT-710. The glass strip marks your receive filter. The bottom row can be changed, so yours may start with different keys.</figcaption></figure>
+
+  <section class="first" style="margin-top:44px">
+    <h2>Read this first</h2>
+    <ul>
+      <li><b>It is unofficial.</b> Yaesu did not make it and does not support it. You install it at your own risk. A faulty or
+        interrupted update can leave the radio unusable until you recover it.</li>
+      <li><b>Back up first.</b> Run MENU SAVE and MEM LIST SAVE on the radio. Keep those files, and Yaesu's original firmware, on your computer.</li>
+      <li><b>Always update MAIN and DISPLAY together.</b> Never update only one of them, and never cut the power during the update.</li>
+      <li><b>SWR SCAN transmits.</b> Use it only on frequencies you are licensed for, into an antenna or dummy load, and listen first.</li>
+      <li><b>If the radio will not start:</b> put Yaesu's original <b>FT-710</b> folder on the SD card, hold <b>DNR + A/B + QMB</b> and press
+        <b>POWER</b> until the update screen appears. Then update both MAIN and DISPLAY with Yaesu's files.</li>
+    </ul>
+  </section>
+
+  <section id="changed">
+    <h2>What's changed</h2>
+    <dl>
+      <dt>Meters</dt><dd>Five bar meters on screen at once, or one big analogue meter. <a href="#meters">How to switch between them</a>.</dd>
+      <dt>Frequency area</dt><dd>Larger digits, with the mode, RX and TX bandwidth and active functions shown as tags for both VFOs.</dd>
+      <dt>Spectrum and waterfall</dt><dd>Taller signals, weak noise that stays visible when LEVEL is turned down, and waterfall colours that still follow the
+        radio's COLOR setting.</dd>
+      <dt>Auto level and averaging</dt><dd>The scope can hold the noise at a steady height by itself, and calm it down. <a href="#level">How they work</a>.</dd>
+      <dt>Filter marker</dt><dd>A glass strip shows where your receive filter sits, at its real width.</dd>
+      <dt>Tuning in FIX</dt><dd>The scope slides along with the dial, so the filter marker no longer runs off the edge. The waterfall slides with it.</dd>
+      <dt>Menus and pop-ups</dt><dd>The function menu, its pop-ups and the MULTI screens use the same black, red and blue.</dd>
+      <dt>New functions</dt><dd>SWR SCAN, CW DECODE and three pages of programmable keys.</dd>
+    </dl>
+    <figure><img src="function-menu.png" width="800" height="480" loading="lazy" alt="The function menu: rows of dark keys with white names and red values, such as LEVEL, PEAK, MARKER, COLOR, MIC GAIN, RF POWER and CW SPEED, with a red BACK key.">
+      <figcaption>The function menu. Everything is where Yaesu put it, with its current value in red.</figcaption></figure>
+  </section>
+
+  <section id="meters">
+    <h2>Bar meters or the big analogue meter</h2>
+    <figure><img src="analog-meter.png" width="800" height="220" loading="lazy" alt="The big analogue meter: a wide curved scale with S units on top and power in watts below, and a red needle reading about S9 plus 12 dB, next to the frequency digits.">
+      <figcaption>The big analogue meter, shown in an FT-710 simulator.</figcaption></figure>
+    <p><b>To switch, tap anywhere on the meters.</b> Tap again to go back.</p>
+    <dl>
+      <dt>Bar meters</dt><dd>S, PO, SWR, ALC and COMP, all at the same time.</dd>
+      <dt>Analogue meter</dt><dd>One large needle. It shows signal strength on receive and power in watts on transmit.</dd>
+    </dl>
+    <p class="note">The radio always starts with the bar meters.</p>
+  </section>
+
+  <section id="level">
+    <h2>Auto level and averaging</h2>
+    <h3>Auto level</h3>
+    <p>Background noise changes from band to band, and when you switch the preamp or aerial. Normally you then have to set LEVEL again. Auto level does it for you: it keeps measuring the noise and moves the whole scope so that the noise stays at the same low height and signals stand out above it.</p>
+    <ol>
+      <li>Tap <b>PAGE</b> until you reach page 3.</li>
+      <li><b>Hold LEVEL for about a second.</b> The key changes to <b>AUTO LEVEL</b>. A short tap does not switch it on.</li>
+      <li>To make the scope a little brighter or darker, turn the <b>FUNC</b> knob. The key shows your adjustment in dB, and 0.0 is the normal setting.</li>
+      <li>To switch it off, hold the key for about a second again. Your own LEVEL setting for each band comes back as it was.</li>
+    </ol>
+    <p class="note">It waits while you transmit and carries on when you are back on receive. After a big change, such as a new band, it takes a second or two to settle.</p>
+    <h3>Averaging</h3>
+    <p>Tap <b>AVERAGE</b> on page 3 and choose <b>OFF</b>, <b>2</b>, <b>4</b> or <b>8</b>. Each step up makes the noise in the spectrum calmer. It does not change the waterfall or the 3D view.</p>
+  </section>
+
+  <section id="swr">
+    <h2>SWR SCAN</h2>
+    <p>It measures the SWR at 21 points across part of a band and draws the curve, so you can see where your antenna is best. The key is on page 3 of the bottom row.</p>
+    <ol>
+      <li>Choose a clear frequency on <b>VFO-A</b>, inside an amateur band, with split off. Switch the radio's tuner off to see the antenna's own SWR.</li>
+      <li>Go to page 3 and tap <b>SWR SCAN</b>. This only opens the page. It does not transmit yet.</li>
+      <li>Tap <b>BW</b> to set how much to scan, from 10 to 200 kHz around your frequency. Tap <b>PWR</b> for 5 or 10 watts.</li>
+      <li>Tap <b>START</b>. <b>The radio now transmits</b> a short carrier at each point.</li>
+      <li>Tap <b>STOP</b>, or the graph, to stop early. At the end the page shows the best frequency and its SWR.</li>
+      <li>Tap <b>EXIT</b> to go back to the scope.</li>
+    </ol>
+    <div class="row" aria-label="The bottom row while SWR SCAN is open"><div class="key">BW<i>50kHz</i></div><div class="key">PWR<i>5W</i></div><div class="key">TUNER<i>THRU</i></div><div class="key">START</div><div class="key">STOP</div><div class="key">EXIT</div></div>
+    <p class="note">The scan uses AM and then puts your mode, power and frequency back. If it cannot run, the page says why, for example when VFO-A is outside a band.</p>
+  </section>
+
+  <section id="cw">
+    <h2>CW DECODE</h2>
+    <p>It turns received Morse into three lines of large text over the waterfall, with the tone and speed on the left.</p>
+    <ol>
+      <li>Give it a key. It is not on the bottom row to begin with: <a href="#keys">see how to add it</a>.</li>
+      <li>Select a CW mode. The decoder does nothing in the other modes.</li>
+      <li>Tap <b>CW DECODE</b> so that it says <b>ON</b>, then tune the signal to a tone between about 350 and 1050 Hz. The first letters appear after about three seconds, once it is sure of the speed. Tap the key again to turn it off.</li>
+    </ol>
+    <p class="note">It works best on one clear, steady signal. Expect mistakes with weak signals, heavy fading or uneven hand sending. This is the newest part and has had the least testing.</p>
+  </section>
+
+  <section id="keys">
+    <h2>Program the bottom row</h2>
+    <p>The row has three pages of five keys. Any of 16 functions can go on any key. Try it here: this row works like the one on the radio.</p>
+    <div id="row" class="row"></div>
+    <p id="say" role="status"></p>
+    <p><button type="button" class="act small" id="holdbtn">Hold PAGE for me</button></p>
+    <h3>On the radio</h3>
+    <ol>
+      <li>Tap <b>PAGE</b> until you reach the page you want to change.</li>
+      <li>Hold <b>PAGE</b> for about a second. The other five keys get a red outline.</li>
+      <li>Tap a key to step through the functions, and stop at the one you want.</li>
+      <li>Tap <b>PAGE</b> to save. The radio remembers your keys when it is switched off.</li>
+    </ol>
+    <h3>What the keys do</h3>
+    <dl>
+      <dt>RF POWER, MIC GAIN, AMC LEVEL, PROC LEVEL, LEVEL, VOX GAIN</dt><dd>Puts that setting on the FUNC knob, and the key turns blue. Turn the knob to change it. Hold <b>LEVEL</b> for about a second to switch <a href="#level">auto level</a> on or off.</dd>
+      <dt>MIC EQ, 3DSS, MULTI, EXPAND, CW DECODE</dt><dd>Turns it on or off. MIC EQ works in SSB, AM and FM.</dd>
+      <dt>AVERAGE</dt><dd>Opens a choice of OFF, 2, 4 or 8 to <a href="#level">calm the noise in the spectrum</a>.</dd>
+      <dt>D-MODE</dt><dd>Steps the scope through CENTER, CURSOR and FIX.</dd>
+      <dt>SPAN, SPEED</dt><dd>Changes the scope's width or speed, as on the standard radio.</dd>
+      <dt>SWR SCAN</dt><dd>Opens the <a href="#swr">SWR scan page</a>.</dd>
+    </dl>
+  </section>
+
+  <section id="build-it">
+    <h2>Build your files</h2>
+    <p>This page does not contain Yaesu's firmware. You give it <b>your own copies</b> of Yaesu's two files, and it makes the update files here in your browser. Nothing is uploaded.</p>
+    <div id="nosupport" class="fail" hidden><h3 style="margin-top:0">This browser is too old to build the files</h3><p>Use a current version of Chrome, Edge, Firefox or Safari 16.4 or later.</p></div>
+    <div id="nodata" class="fail" hidden><h3 style="margin-top:0">Part of this page did not load</h3><p>The file <b>patch_data.js</b> is missing. Reload the page and try again.</p></div>
+
+    <h3>1. Choose Yaesu's two files</h3>
+    <p>You need DISPLAY <b>V01-08</b> and MAIN <b>V01-12</b>, exactly as downloaded from <a href="https://www.yaesu.com/" rel="noopener">Yaesu</a>:
+      <b>FT-710_DISPLAY_V0108.SFL</b> and <b>FT-710_MAIN_V0112.SFL</b>. Any other version is refused.</p>
+    <div id="drop" tabindex="0" role="button">Drop both files here, or click to choose them
+      <input id="pick" type="file" accept=".SFL,.sfl" multiple hidden></div>
+    <table id="files"></table>
+
+    <div id="optsec" hidden>
+      <h3>2. Options (optional)</h3>
+      <div id="txopt" hidden>
+        <label><input type="checkbox" id="tx"> <span id="txlabel">Extended TX range</span></label>
+        <div class="w" id="txwarn"></div>
+      </div>
+      <div id="bpfopt" hidden>
+        <label><input type="checkbox" id="bpf"> <span id="bpflabel">4 kHz SSB TX filter</span></label>
+        <div class="w" id="bpfwarn"></div>
+      </div>
+    </div>
+
+    <h3 id="buildh">2. Build and download</h3>
+    <button id="build" class="act" type="button" disabled>Build update files</button>
+    <div id="log" role="status"></div>
+    <div id="result"></div>
+  </section>
+
+  <section id="flash">
+    <h2>Put it on the radio</h2>
+    <ol>
+      <li><b>Back up.</b> Run <b>MENU SAVE</b> and <b>MEM LIST SAVE</b>, then copy those files to your computer. Keep Yaesu's two original files too: you need them to go back.</li>
+      <li><b>Copy the folder.</b> Unpack the ZIP and copy its <b>FT-710</b> folder to the top level of the SD card. If you are asked, replace the files.</li>
+      <li><b>Open the updater.</b> With the card in the radio, press <b>FUNC</b>, then choose <b>EXTENSION SETTING</b>, <b>SD CARD</b>, <b>FIRMWARE UPDATE</b>.</li>
+      <li><b>Tick both MAIN and DISPLAY.</b> Leave DSP and SDR alone. If the radio finds no files, the folder is in the wrong place on the card.</li>
+      <li><b>Start it and wait.</b> Leave the power on and the card in until it has finished. If the radio turns itself off, switch it back on.</li>
+      <li><b>Check it.</b> The new display appears. The values on the bottom row can take about 20 seconds to show.</li>
+    </ol>
+    <p><b>To go back to Yaesu's firmware,</b> do the same with Yaesu's two original files, again with both ticked. If the radio no longer reaches its menu, use the last step in <b>Read this first</b>.</p>
+  </section>
+
+  <section>
+    <h2>How it stays safe to check</h2>
+    <p>The page holds only our changes. It checks that your files are Yaesu's originals, applies the changes, and checks that the result matches the release exactly. If anything is wrong, it stops and gives you nothing.</p>
+    <p class="md5" id="relmd5"></p>
+  </section>
+
+  <section id="contact">
+    <h2>Contact</h2>
+    <p>Questions or problems: please open an issue on GitHub. This is for the FT-710 only. There are no plans for other radios.</p>
+  </section>
+
+  <section>
+    <h2>Credits</h2>
+    <p>The changes are our own code and artwork. <a href="https://sq9pd.pl" rel="noopener">SQ9PD's FT-710 mod</a> was the inspiration. We studied what it does and where it
+      connects to Yaesu's firmware, then wrote our own version. None of SQ9PD's code is in it, and SQ9PD is not involved with or responsible for it.</p>
+    <p>Most of the testing was done in Graham NO5IG's FT-710 simulator. The lettering uses the fonts Michroma and Barlow Semi Condensed (<a href="FONT-LICENCES.txt">SIL Open Font License 1.1</a>).</p>
+  </section>
+</main>
+<script src="ft710patch.js"></script>
+<script src="patch_data.js"></script>
+<script>
+'use strict';
+(function () {                                              // the practice row: same functions, order and defaults as the firmware
+  const FN = ['RF POWER', 'MIC GAIN', 'AMC LEVEL', 'PROC LEVEL', 'LEVEL', '3DSS', 'MULTI', 'EXPAND', 'SPAN', 'SPEED', 'D-MODE', 'SWR SCAN', 'MIC EQ', 'VOX GAIN', 'CW DECODE', 'AVERAGE'];
+  const VAL = ['100W', '50', '50', 'OFF', '-10.0dB', 'OFF', 'OFF', 'OFF', '200 kHz', '', 'CENTER', '', 'OFF', '', 'OFF', '4'];
+  const slots = [0, 1, 2, 3, 12, 5, 6, 7, 8, 9, 10, 15, 8, 4, 11], KNOB = [0, 1, 2, 3, 4, 13], TOGGLE = [5, 6, 7, 12, 14], MODES = ['CENTER', 'CURSOR', 'FIX'], AVG = ['OFF', '2', '4', '8'];
+  const row = document.getElementById('row'), say = document.getElementById('say'); let page = 0, setup = false, knob = 4, timer = 0, held = false;
+  const tell = (h) => { say.innerHTML = h; };
+  const keys = [...Array(6)].map((_, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'key'; row.appendChild(b); return b; });
+  function draw() {
+    row.classList.toggle('setup', setup);
+    keys.forEach((b, k) => {
+      const f = slots[page * 5 + k - 1], name = k ? FN[f] : setup ? 'SETUP' : 'PAGE', val = k ? VAL[f] : setup ? 'SAVE' : (page + 1) + '/3';
+      b.innerHTML = '<span>' + name + '</span>' + (val ? '<i>' + val + '</i>' : ''); b.classList.toggle('knob', k > 0 && !setup && f === knob);
+    });
+  }
+  function hold() { setup = true; draw(); tell('<b>Setup is on.</b> Tap a key with a red outline to step through the functions, then tap SAVE.'); }
+  function tapPage() {
+    if (setup) { setup = false; draw(); tell('<b>Saved.</b> On the radio, your keys stay like this after it is switched off.'); return; }
+    page = (page + 1) % 3; draw(); tell('Page ' + (page + 1) + ' of 3. Hold PAGE for about a second to change its keys.');
+  }
+  function tapKey(k) {
+    const i = page * 5 + k - 1, f = slots[i];
+    if (setup) { slots[i] = (f + 1) % FN.length; draw(); tell('This key is now <b>' + FN[slots[i]] + '</b>. Tap again for the next one, or tap SAVE.'); return; }
+    if (KNOB.includes(f)) { knob = f; tell('<b>' + FN[f] + '</b> is now on the FUNC knob.'); }
+    else if (TOGGLE.includes(f)) { VAL[f] = VAL[f] === 'ON' ? 'OFF' : 'ON'; tell('<b>' + FN[f] + '</b> is ' + VAL[f].toLowerCase() + '.'); }
+    else if (f === 10) { VAL[f] = MODES[(MODES.indexOf(VAL[f]) + 1) % 3]; tell('The scope is in <b>' + VAL[f] + '</b>.'); }
+    else if (f === 15) { VAL[f] = AVG[(AVG.indexOf(VAL[f]) + 1) % 4]; tell('Averaging is <b>' + VAL[f] + '</b>. On the radio this key opens all four choices.'); }
+    else if (f === 11) tell('<b>SWR SCAN</b> opens its own page. Nothing transmits until you tap START there.');
+    else tell('<b>' + FN[f] + '</b> opens its choices on the radio.');
+    draw();
+  }
+  const p = keys[0], stop = () => { clearTimeout(timer); timer = 0; };
+  p.addEventListener('pointerdown', () => { held = false; stop(); if (!setup) timer = setTimeout(() => { held = true; hold(); }, 800); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((e) => p.addEventListener(e, stop)); p.addEventListener('contextmenu', (e) => e.preventDefault());
+  p.addEventListener('click', () => { if (held) { held = false; return; } tapPage(); });
+  keys.slice(1).forEach((b, n) => b.addEventListener('click', () => tapKey(n + 1)));
+  document.getElementById('holdbtn').addEventListener('click', hold);
+  draw(); tell('Tap PAGE to change page, or hold it for about a second to program the keys.');
+})();
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const man = window.FT710_PATCH, have = { DISPLAY: null, MAIN: null };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const log = (s) => { $('log').textContent += s + '\n'; };
+  if (!man) { $('nodata').hidden = false; return; }
+  if (!canInflate()) { $('nosupport').hidden = false; $('drop').style.pointerEvents = 'none'; return; }
+  $('relmd5').innerHTML = 'Release ' + esc(man.build.tag) + '<br>DISPLAY MD5 ' + esc(man.targets.DISPLAY.out_md5) + '<br>MAIN MD5 ' + esc(man.targets.MAIN.out_md5);
+  const tx = man.optional && man.optional.tx_range, bpf = man.optional && man.optional.bpf4k;
+  if (tx || bpf) { $('optsec').hidden = false; $('buildh').textContent = '3. Build and download'; }
+  if (bpf) {                                              // option exists only when the release includes a 4K pair
+    $('bpfopt').hidden = false; $('bpflabel').textContent = bpf.label; $('bpfwarn').textContent = bpf.warning; $('bpf').checked = false;
+    $('bpf').addEventListener('change', (e) => {
+      if (e.target.checked && !confirm(bpf.warning + '\n\nEnable it?')) e.target.checked = false;
+      if (e.target.checked && tx && $('tx').checked && !(man.combos && man.combos['bpf4k+tx_range'])) { alert('These two options cannot be combined in this release.'); e.target.checked = false; }
+      $('result').innerHTML = '';
+    });
+  }
+  if (tx) {                                               // option exists only when the release includes a TX-range pair
+    $('txopt').hidden = false;
+    $('txlabel').textContent = tx.label; $('txwarn').textContent = tx.warning; $('tx').checked = false;
+    $('tx').addEventListener('change', (e) => {
+      if (e.target.checked && !confirm(tx.warning + '\n\nEnable it? Only if you hold the licence for these frequencies.')) e.target.checked = false;
+      $('result').innerHTML = '';
+    });
+  }
+  function show() {
+    const row = (k, f) => '<tr><td><b>' + k + '</b></td><td>' + (f ? esc(f.name) + '<br><span class="md5">MD5 ' + f.md5 + '</span>' : '<span class="soft">Not chosen yet</span>') +
+      '</td><td>' + (f ? '<span class="ok">Official file</span>' : '') + '</td></tr>';
+    $('files').innerHTML = row('DISPLAY', have.DISPLAY) + row('MAIN', have.MAIN);
+    $('build').disabled = !(have.DISPLAY && have.MAIN);
+  }
+  async function take(list) {
+    $('result').innerHTML = ''; $('log').textContent = '';
+    for (const f of list) {
+      const u8 = new Uint8Array(await f.arrayBuffer()), c = classify(man, u8);
+      if (c.kind) have[c.kind] = { name: f.name, md5: c.md5, data: u8 };
+      else log(f.name + ' was refused. It is not Yaesu\'s DISPLAY V01-08 or MAIN V01-12 file (MD5 ' + c.md5 + ').');
+    }
+    show();
+  }
+  $('drop').addEventListener('click', () => $('pick').click());
+  $('drop').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('pick').click(); } });
+  $('pick').addEventListener('click', (e) => e.stopPropagation());
+  $('pick').addEventListener('change', (e) => take(e.target.files));
+  $('drop').addEventListener('dragover', (e) => { e.preventDefault(); $('drop').classList.add('over'); });
+  $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
+  $('drop').addEventListener('drop', (e) => { e.preventDefault(); $('drop').classList.remove('over'); take(e.dataTransfer.files); });
+  let url = null;
+  $('build').addEventListener('click', async () => {
+    $('build').disabled = true; $('result').innerHTML = ''; $('log').textContent = 'Building...\n';
+    try {
+      const opts = (tx && $('tx').checked ? ['tx_range'] : []).concat(bpf && $('bpf').checked ? ['bpf4k'] : []);
+      const r = await buildAll(man, have.DISPLAY.data, have.MAIN.data, opts);   // both or nothing
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(new Blob([r.zip], { type: 'application/zip' }));
+      const said = { tx_range: 'the extended TX range', bpf4k: 'the 4 kHz SSB TX filter' };
+      $('log').textContent = 'Done. Both files match the release' + (opts.length ? ', with ' + opts.map((o) => said[o]).join(' and ') : '') + '.';
+      $('result').innerHTML = '<table><tr><td>FT-710_DISPLAY_V0108.SFL</td><td class="md5">' + r.md5.display + '</td></tr>' +
+        '<tr><td>FT-710_MAIN_V0112.SFL</td><td class="md5">' + r.md5.main + '</td></tr></table>' +
+        '<a class="dl" download="' + esc(r.zipName) + '" href="' + url + '">Download the ZIP</a><p>Next: <a href="#flash">put it on the radio</a>.</p>';
+    } catch (e) { log('Stopped: ' + e.message + '\nNothing was made.'); }
+    $('build').disabled = !(have.DISPLAY && have.MAIN);
+  });
+  show();
+})();
+</script>
+</body>
+</html>

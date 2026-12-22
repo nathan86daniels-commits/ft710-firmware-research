@@ -1,0 +1,16 @@
+# Yaesu firmware and everything built from it stay on your own computer
+firmware/*
+!firmware/README.md
+flash/
+*.bin
+*.SFL
+*.sfl
+*.elf
+*.o
+*.srec
+*.zip
+__pycache__/
+src/display/main/swr_sa.s
+src/display/fonts_preview.png
+sim/syms_*.txt
+sim/*.png
